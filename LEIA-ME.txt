@@ -1,0 +1,22 @@
+QUITAFÁCIL — COMO COLOCAR NO AR (sem programar)
+
+1) Abra https://app.netlify.com/drop (crie uma conta gratuita se pedir).
+2) Arraste a PASTA "quitafacil-pwa" (descompactada) para a área indicada.
+3) O Netlify gera um endereço, por exemplo https://nome-aleatorio.netlify.app
+   Em "Site configuration > Change site name" você escolhe um nome melhor.
+4) Abra o endereço no celular:
+   - Android (Chrome): menu ⋮ > "Instalar app" ou "Adicionar à tela inicial".
+   - iPhone (Safari): botão Compartilhar > "Adicionar à Tela de Início".
+5) O app aparece com ícone, abre em tela cheia e funciona sem internet
+   depois do primeiro acesso.
+
+ATUALIZAR O APP DEPOIS
+- Troque os arquivos e, no sw.js, mude 'quitafacil-v1' para 'quitafacil-v2' (v3, v4...).
+- Arraste a pasta de novo no Netlify (Deploys > arrastar).
+
+OBSERVAÇÕES
+- O primeiro acesso precisa de internet (o app baixa bibliotecas externas).
+- Os dados de cada pessoa ficam só no aparelho dela.
+- Para vender: coloque o endereço do app como entrega do produto na Kiwify, Hotmart
+  ou similar. Domínio próprio (ex.: quitafacil.com.br) pode ser ligado em
+  "Domain management" no Netlify.

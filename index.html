@@ -1,0 +1,1919 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>QuitaFácil — Controle de Dívidas & Simulador Inteligente</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Chart.js para gráficos de evolução -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              900: '#0f172a',
+              800: '#1e293b',
+              700: '#334155',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Estilização personalizada para sliders e rolagem suave */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 10px;
+      border-radius: 999px;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 22px;
+      width: 22px;
+      border-radius: 50%;
+      background: #0f172a;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+      margin-top: -6px;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    .tab-active {
+      border-bottom: 3px solid #10b981;
+      color: #0f172a;
+      font-weight: 700;
+    }
+  </style>
+<link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="QuitaFácil" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="icon" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+</head>
+<body style="padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)" class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Toast / Notificação Flutuante (substitui alert()) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Modal de Confirmação Personalizado (substitui confirm()) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 border border-slate-200">
+      <div class="flex items-center gap-3 text-amber-600 mb-3">
+        <div class="p-2 bg-amber-100 rounded-xl">
+          <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+        </div>
+        <h3 id="confirm-title" class="text-lg font-bold text-slate-900">Confirmar ação</h3>
+      </div>
+      <p id="confirm-message" class="text-sm text-slate-600 mb-6 leading-relaxed">Tem certeza que deseja continuar?</p>
+      <div class="flex justify-end gap-3">
+        <button id="confirm-cancel-btn" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+          Cancelar
+        </button>
+        <button id="confirm-ok-btn" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition">
+          Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cabeçalho Principal -->
+  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="bg-emerald-500/20 border border-emerald-400/30 p-2.5 rounded-xl text-emerald-400">
+          <i data-lucide="shield-check" class="w-7 h-7"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">QuitaFácil</h1>
+            <span class="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Plano Inteligente</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-300">Descubra quanto você pode pagar sem comprometer sua renda</p>
+        </div>
+      </div>
+
+      <!-- Ações Rápidas de Dados -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="exportSummary()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          <i data-lucide="download" class="w-4 h-4 text-emerald-400"></i>
+          Exportar Resumo
+        </button>
+        <button onclick="askClearAllData()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-rose-950/70 text-slate-300 hover:text-rose-300 border border-slate-700 transition">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+          Zerar Tudo
+        </button>
+        <button onclick="loadDemoData()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition shadow-sm">
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+          Exemplo
+        </button>
+      </div>
+    </div>
+
+    <!-- Barra de Navegação por Abas -->
+    <nav class="bg-white border-b border-slate-200 text-slate-600">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex overflow-x-auto no-scrollbar">
+        <button onclick="switchTab('dashboard')" id="tab-btn-dashboard" class="tab-active flex items-center gap-2 px-4 sm:px-6 py-3.5 text-sm whitespace-nowrap transition hover:text-slate-900">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+          1. Renda & Dívidas
+        </button>
+        <button onclick="switchTab('simulator')" id="tab-btn-simulator" class="flex items-center gap-2 px-4 sm:px-6 py-3.5 text-sm font-medium whitespace-nowrap transition hover:text-slate-900">
+          <i data-lucide="calculator" class="w-4 h-4"></i>
+          2. Simulador de Quitação
+        </button>
+        <button onclick="switchTab('doubts')" id="tab-btn-doubts" class="flex items-center gap-2 px-4 sm:px-6 py-3.5 text-sm font-medium whitespace-nowrap transition hover:text-slate-900">
+          <i data-lucide="help-circle" class="w-4 h-4"></i>
+          3. Minhas Dúvidas & Negociação
+          <span id="doubts-badge" class="ml-1 px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-700 font-bold">0</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Conteúdo Principal -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+    <!-- Banner de Alerta Dinâmico sobre Comprometimento de Renda -->
+    <div id="health-banner" class="rounded-2xl p-4 sm:p-5 border transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 bg-emerald-50 border-emerald-200 text-emerald-900">
+      <div class="flex items-start gap-3.5">
+        <div id="health-icon-wrap" class="p-2.5 rounded-xl bg-emerald-100 text-emerald-700 shrink-0 mt-0.5">
+          <i id="health-icon" data-lucide="check-circle-2" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h2 id="health-title" class="font-bold text-base sm:text-lg">Orçamento sob controle!</h2>
+          <p id="health-desc" class="text-sm opacity-90 mt-0.5 leading-relaxed">
+            Suas parcelas atuais cabem dentro do seu limite seguro de pagamento mensal.
+          </p>
+        </div>
+      </div>
+      <div class="flex items-center gap-3 shrink-0 bg-white/80 px-4 py-3 rounded-xl border border-black/5">
+        <div>
+          <p class="text-xs font-medium text-slate-500 uppercase">Parcela Máxima Segura</p>
+          <p id="banner-safe-limit" class="text-xl font-extrabold text-emerald-700">R$ 0,00</p>
+        </div>
+        <button onclick="switchTab('simulator')" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition">
+          Simular Plano →
+        </button>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- ABA 1: PAINEL DE RENDA, GASTOS ESSENCIAIS E CADASTRO DE DÍVIDAS       -->
+    <!-- ===================================================================== -->
+    <section id="view-dashboard" class="space-y-6">
+
+      <!-- Cards de Resumo Rápido (KPIs) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider">Renda Mensal Líquida</span>
+            <i data-lucide="wallet" class="w-4 h-4 text-slate-400"></i>
+          </div>
+          <p id="kpi-income" class="text-2xl font-extrabold text-slate-900">R$ 0,00</p>
+          <p id="kpi-free-after-essentials" class="text-xs text-slate-500 mt-1">Saldo após essenciais: R$ 0,00</p>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider">Parcela Ideal Segura</span>
+            <i data-lucide="shield" class="w-4 h-4 text-emerald-500"></i>
+          </div>
+          <p id="kpi-safe-installment" class="text-2xl font-extrabold text-emerald-600">R$ 0,00</p>
+          <p id="kpi-safe-rule-label" class="text-xs text-slate-500 mt-1">Baseado na regra de 30% da renda</p>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider">Total das Dívidas</span>
+            <i data-lucide="landmark" class="w-4 h-4 text-rose-500"></i>
+          </div>
+          <p id="kpi-total-debt" class="text-2xl font-extrabold text-slate-900">R$ 0,00</p>
+          <p id="kpi-debt-count" class="text-xs text-slate-500 mt-1">0 dívidas ativas</p>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider">Soma Parcelas Atuais</span>
+            <i data-lucide="calendar-clock" class="w-4 h-4 text-amber-500"></i>
+          </div>
+          <p id="kpi-current-installments" class="text-2xl font-extrabold text-slate-900">R$ 0,00</p>
+          <p id="kpi-commitment-pct" class="text-xs text-slate-500 mt-1">0% da renda comprometida</p>
+        </div>
+      </div>
+
+      <!-- Grade Principal: Configuração de Renda (Esquerda) + Gestão de Dívidas (Direita) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Coluna 1: Renda & Capacidade de Pagamento (5 colunas) -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 space-y-5">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+            <div class="flex items-center gap-2.5">
+              <div class="p-2 bg-slate-100 rounded-xl text-slate-800">
+                <i data-lucide="piggy-bank" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h2 class="text-lg font-bold text-slate-900">Renda & Gastos Essenciais</h2>
+                <p class="text-xs text-slate-500">Calcule sua margem real sem apertos</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Input Renda Mensal Líquida -->
+          <div>
+            <label for="input-income" class="block text-sm font-semibold text-slate-700 mb-1.5">
+              Renda Mensal Líquida (R$)
+            </label>
+            <div class="relative">
+              <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-sm">R$</span>
+              <input type="number" id="input-income" min="0" step="50" placeholder="0,00"
+                class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 font-bold text-slate-900 text-base transition"
+                oninput="handleBudgetChange()" />
+            </div>
+            <p class="text-xs text-slate-400 mt-1">Salário líquido, pensão, renda extra recorrente.</p>
+          </div>
+
+          <!-- Gastos Essenciais: Modo Simples ou Detalhado -->
+          <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/80 space-y-3">
+            <div class="flex items-center justify-between">
+              <label class="text-sm font-semibold text-slate-700">Gastos Essenciais Fixos</label>
+              <button type="button" onclick="toggleEssentialMode()" id="btn-toggle-essentials"
+                class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 underline">
+                Detalhar categorias
+              </button>
+            </div>
+
+            <!-- Modo Valor Único -->
+            <div id="essentials-simple-box">
+              <div class="relative">
+                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-sm">R$</span>
+                <input type="number" id="input-essentials-total" min="0" step="50" placeholder="0,00"
+                  class="w-full pl-10 pr-4 py-2.5 bg-white rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 font-semibold text-slate-900 text-sm transition"
+                  oninput="handleBudgetChange()" />
+              </div>
+              <p class="text-xs text-slate-500 mt-1">Aluguel, luz, água, mercado, transporte, saúde.</p>
+            </div>
+
+            <!-- Modo Detalhado -->
+            <div id="essentials-detailed-box" class="hidden space-y-2.5 pt-1">
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">Moradia / Aluguel</label>
+                  <input type="number" id="ess-housing" min="0" step="10" placeholder="0"
+                    class="w-full px-3 py-2 bg-white rounded-lg border border-slate-300 text-sm font-medium"
+                    oninput="handleDetailedEssentialsChange()" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">Alimentação</label>
+                  <input type="number" id="ess-food" min="0" step="10" placeholder="0"
+                    class="w-full px-3 py-2 bg-white rounded-lg border border-slate-300 text-sm font-medium"
+                    oninput="handleDetailedEssentialsChange()" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">Contas (Água/Luz/Net)</label>
+                  <input type="number" id="ess-bills" min="0" step="10" placeholder="0"
+                    class="w-full px-3 py-2 bg-white rounded-lg border border-slate-300 text-sm font-medium"
+                    oninput="handleDetailedEssentialsChange()" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">Transporte / Saúde</label>
+                  <input type="number" id="ess-transport" min="0" step="10" placeholder="0"
+                    class="w-full px-3 py-2 bg-white rounded-lg border border-slate-300 text-sm font-medium"
+                    oninput="handleDetailedEssentialsChange()" />
+                </div>
+              </div>
+              <div class="flex justify-between items-center pt-1 text-xs font-semibold text-slate-700">
+                <span>Total Essenciais:</span>
+                <span id="ess-detailed-sum" class="text-slate-900 font-bold">R$ 0,00</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Regra de Comprometimento Seguro -->
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <label for="input-limit-pct" class="text-sm font-semibold text-slate-700">
+                Limite Máximo para Dívidas
+              </label>
+              <span id="limit-pct-display" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
+                30% da renda
+              </span>
+            </div>
+            <input type="range" id="input-limit-pct" min="10" max="50" step="5" value="30"
+              class="w-full bg-slate-200 rounded-lg"
+              oninput="handleBudgetChange()" />
+            <div class="flex justify-between text-[11px] text-slate-500">
+              <span>10% (Conservador)</span>
+              <span class="font-semibold text-emerald-700">30% (Recomendado)</span>
+              <span>50% (Agressivo)</span>
+            </div>
+          </div>
+
+          <!-- Resumo Visual da Distribuição da Renda -->
+          <div class="bg-slate-900 text-white rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Capacidade Segura Calculada</span>
+              <span id="safe-calc-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold">Margem Saudável</span>
+            </div>
+            <div class="flex items-baseline justify-between">
+              <span id="card-safe-limit" class="text-2xl sm:text-3xl font-extrabold text-emerald-400">R$ 0,00</span>
+              <span class="text-xs text-slate-300">/ mês</span>
+            </div>
+
+            <!-- Barra empilhada de orçamento -->
+            <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden flex">
+              <div id="bar-essentials" class="bg-sky-400 h-full transition-all" style="width: 50%" title="Gastos Essenciais"></div>
+              <div id="bar-safe-debt" class="bg-emerald-400 h-full transition-all" style="width: 30%" title="Limite Seguro Dívidas"></div>
+              <div id="bar-free-buffer" class="bg-slate-600 h-full transition-all" style="width: 20%" title="Folga / Lazer / Reserva"></div>
+            </div>
+            <div class="grid grid-cols-3 gap-1 text-[11px] text-slate-300 pt-1">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span>
+                <span>Essenciais: <strong id="pct-ess-label">0%</strong></span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span>
+                <span>Dívidas: <strong id="pct-debt-label">30%</strong></span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-slate-500 inline-block"></span>
+                <span>Livre: <strong id="pct-free-label">0%</strong></span>
+              </div>
+            </div>
+            <p id="safe-limit-explanation" class="text-xs text-slate-300 border-t border-slate-800 pt-2.5 leading-relaxed">
+              Este valor respeita seus gastos essenciais e mantém uma folga para imprevistos.
+            </p>
+          </div>
+        </div>
+
+        <!-- Coluna 2: Cadastro e Lista de Dívidas (7 colunas) -->
+        <div class="lg:col-span-7 space-y-6">
+
+          <!-- Formulário para Adicionar / Editar Dívida -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6">
+            <div class="flex items-center justify-between mb-4">
+              <div class="flex items-center gap-2.5">
+                <div class="p-2 bg-rose-50 rounded-xl text-rose-600">
+                  <i data-lucide="file-plus-2" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h2 id="debt-form-title" class="text-lg font-bold text-slate-900">Cadastrar Nova Dívida</h2>
+                  <p class="text-xs text-slate-500">Adicione todas as suas pendências para o cálculo exato</p>
+                </div>
+              </div>
+              <button type="button" id="btn-cancel-edit" onclick="cancelEditDebt()" class="hidden text-xs font-semibold text-slate-500 hover:text-slate-800 px-3 py-1.5 rounded-lg bg-slate-100">
+                Cancelar Edição
+              </button>
+            </div>
+
+            <form id="debt-form" onsubmit="saveDebt(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5">
+              <input type="hidden" id="debt-id" />
+
+              <div class="sm:col-span-2 lg:col-span-5">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Credor / Nome da Dívida *</label>
+                <input type="text" id="debt-name" required placeholder="Ex: Cartão Nubank, Empréstimo..."
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-sm" />
+              </div>
+
+              <div class="lg:col-span-4">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Saldo Devedor Atual (R$) *</label>
+                <input type="number" id="debt-balance" required min="1" step="0.01" placeholder="Ex: 3500.00"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-sm font-semibold" />
+              </div>
+
+              <div class="lg:col-span-3">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Juros Mensal (%) *</label>
+                <input type="number" id="debt-rate" required min="0" max="100" step="0.01" placeholder="Ex: 8.5"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-sm" />
+              </div>
+
+              <div class="lg:col-span-4">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Parcela Atual / Mínima (R$)</label>
+                <input type="number" id="debt-installment" min="0" step="0.01" placeholder="Ex: 280.00"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-sm" />
+              </div>
+
+              <div class="lg:col-span-4">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Situação Atual</label>
+                <select id="debt-status"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-sm bg-white">
+                  <option value="Em dia">Em dia</option>
+                  <option value="Em atraso">Em atraso</option>
+                  <option value="Negociada">Negociada</option>
+                </select>
+              </div>
+
+              <div class="sm:col-span-2 lg:col-span-4 flex items-end">
+                <button type="submit" id="btn-submit-debt"
+                  class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm transition flex items-center justify-center gap-2 shadow-xs">
+                  <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                  <span>Adicionar Dívida</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Lista de Dívidas Cadastradas -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+            <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">Suas Dívidas Cadastradas</h3>
+                <p id="debt-list-subtitle" class="text-xs text-slate-500">Juros médio ponderado: 0,0% a.m.</p>
+              </div>
+              <div class="flex items-center gap-2 text-xs">
+                <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">
+                  Ativas: <strong id="active-debts-badge">0</strong>
+                </span>
+                <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-semibold">
+                  Quitadas: <strong id="paid-debts-badge">0</strong>
+                </span>
+              </div>
+            </div>
+
+            <div id="debts-list-container" class="divide-y divide-slate-100">
+              <!-- Renderizado dinamicamente via JS -->
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ABA 2: SIMULADOR DE QUITAÇÃO E ESTRATÉGIAS                            -->
+    <!-- ===================================================================== -->
+    <section id="view-simulator" class="hidden space-y-6">
+
+      <!-- Controle Interativo da Parcela Mensal -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 space-y-5">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+          <div>
+            <h2 class="text-xl font-bold text-slate-900">Simulador de Parcela Ideal de Quitação</h2>
+            <p class="text-sm text-slate-500">Arraste o controle para definir quanto você vai destinar por mês para quitar todas as dívidas</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="setSimulatorToSafeLimit()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition">
+              Usar Limite Seguro (<span id="btn-safe-val-label">R$ 0,00</span>)
+            </button>
+            <button onclick="setSimulatorToCurrentSum()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+              Usar Soma Atual (<span id="btn-curr-val-label">R$ 0,00</span>)
+            </button>
+          </div>
+        </div>
+
+        <!-- Painel do Slider -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div class="lg:col-span-7 space-y-3">
+            <div class="flex items-baseline justify-between">
+              <label for="sim-monthly-budget" class="text-sm font-semibold text-slate-700">Valor Mensal Destinado às Dívidas:</label>
+              <div class="text-right">
+                <span id="sim-budget-display" class="text-2xl sm:text-3xl font-extrabold text-slate-900">R$ 0,00</span>
+                <span id="sim-budget-pct-income" class="block text-xs font-semibold text-emerald-600">0% da renda</span>
+              </div>
+            </div>
+
+            <input type="range" id="sim-monthly-budget" min="50" max="10000" step="25" value="1000"
+              class="w-full rounded-lg"
+              oninput="handleSimulatorSlider()" />
+
+            <!-- Indicador de Zona Segura vs Zona de Risco -->
+            <div id="sim-zone-alert" class="p-3.5 rounded-xl border text-xs sm:text-sm flex items-start gap-2.5 bg-emerald-50 border-emerald-200 text-emerald-900">
+              <i id="sim-zone-icon" data-lucide="check-circle" class="w-5 h-5 text-emerald-600 shrink-0 mt-0.5"></i>
+              <span id="sim-zone-text">Zona Segura: Este valor cabe no seu orçamento sem comprometer seus gastos essenciais.</span>
+            </div>
+          </div>
+
+          <!-- Seletor de Estratégia: Avalanche vs Bola de Neve -->
+          <div class="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
+            <button type="button" onclick="setStrategy('avalanche')" id="btn-strat-avalanche"
+              class="text-left p-4 rounded-2xl border-2 border-emerald-500 bg-emerald-50/50 transition">
+              <div class="flex items-center justify-between mb-1">
+                <span class="font-bold text-slate-900 text-sm flex items-center gap-1.5">
+                  <i data-lucide="trending-down" class="w-4 h-4 text-emerald-600"></i>
+                  Método Avalanche (Recomendado)
+                </span>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 text-white">Menor Custo</span>
+              </div>
+              <p class="text-xs text-slate-600">Prioriza quitar primeiro a dívida com <strong>maior taxa de juros</strong>, gerando a maior economia possível.</p>
+            </button>
+
+            <button type="button" onclick="setStrategy('snowball')" id="btn-strat-snowball"
+              class="text-left p-4 rounded-2xl border-2 border-slate-200 bg-white hover:border-slate-300 transition">
+              <div class="flex items-center justify-between mb-1">
+                <span class="font-bold text-slate-900 text-sm flex items-center gap-1.5">
+                  <i data-lucide="zap" class="w-4 h-4 text-sky-600"></i>
+                  Método Bola de Neve
+                </span>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">Alívio Rápido</span>
+              </div>
+              <p class="text-xs text-slate-600">Prioriza quitar primeiro a dívida de <strong>menor saldo</strong> para eliminar boletos rápido e ganhar motivação.</p>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Resultados da Simulação (Cards Comparativos) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+          <p class="text-xs font-semibold uppercase text-slate-500 mb-1">Tempo para Ficar Livre</p>
+          <p id="sim-res-months" class="text-2xl sm:text-3xl font-extrabold text-slate-900">-- meses</p>
+          <p id="sim-res-date" class="text-xs text-emerald-700 font-medium mt-1">Previsão: --</p>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+          <p class="text-xs font-semibold uppercase text-slate-500 mb-1">Total Pago ao Final</p>
+          <p id="sim-res-total-paid" class="text-2xl font-extrabold text-slate-900">R$ 0,00</p>
+          <p id="sim-res-principal" class="text-xs text-slate-500 mt-1">Principal: R$ 0,00</p>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+          <p class="text-xs font-semibold uppercase text-slate-500 mb-1">Total de Juros Pagos</p>
+          <p id="sim-res-interest" class="text-2xl font-extrabold text-amber-600">R$ 0,00</p>
+          <p id="sim-res-comparison" class="text-xs text-slate-500 mt-1">Comparado à outra estratégia</p>
+        </div>
+
+        <div class="bg-slate-900 text-white p-5 rounded-2xl shadow-xs">
+          <p class="text-xs font-semibold uppercase text-slate-400 mb-1">Economia vs. Outra Estratégia</p>
+          <p id="sim-res-savings" class="text-2xl font-extrabold text-emerald-400">R$ 0,00</p>
+          <p id="sim-res-savings-note" class="text-xs text-slate-300 mt-1">Diferença entre Avalanche e Bola de Neve</p>
+        </div>
+      </div>
+
+      <!-- Gráfico de Evolução + Ordem Exata de Quitação -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Gráfico Chart.js -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Evolução da Queda do Saldo Devedor</h3>
+              <p class="text-xs text-slate-500">Projeção mês a mês até zerar todas as dívidas</p>
+            </div>
+          </div>
+          <div class="relative h-72 w-full">
+            <canvas id="debtChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Ordem de Ataque / Cronograma por Dívida -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 flex flex-col">
+          <div class="mb-4">
+            <h3 class="text-base font-bold text-slate-900">Ordem Recomendada de Quitação</h3>
+            <p class="text-xs text-slate-500">Pague o mínimo das demais e concentre toda a sobra da parcela na 1ª da fila</p>
+          </div>
+          <div id="payoff-order-list" class="space-y-3 flex-1 overflow-y-auto max-h-72 pr-1">
+            <!-- Preenchido via JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ABA 3: CENTRAL DE DÚVIDAS E CHECKLIST DE NEGOCIAÇÃO                   -->
+    <!-- ===================================================================== -->
+    <section id="view-doubts" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Coluna Esquerda: Minhas Dúvidas Pessoais & Anotações de Negociação (6 colunas) -->
+        <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 space-y-5">
+          <div class="flex items-center gap-2.5 border-b border-slate-100 pb-4">
+            <div class="p-2 bg-amber-50 rounded-xl text-amber-600">
+              <i data-lucide="message-square-plus" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">Minhas Dúvidas & Anotações</h2>
+              <p class="text-xs text-slate-500">Anote perguntas para fazer ao gerente ou dúvidas sobre seus contratos</p>
+            </div>
+          </div>
+
+          <form onsubmit="addUserDoubt(event)" class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Dívida relacionada (Opcional)</label>
+              <select id="doubt-debt" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
+                <option value="">Nenhuma / geral</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Credor ou Tema (Opcional)</label>
+              <input type="text" id="doubt-creditor" placeholder="Ex: Banco Itaú, Cartão, Feirão Serasa..."
+                class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Qual é a sua dúvida ou ponto de atenção? *</label>
+              <textarea id="doubt-question" rows="2" required placeholder="Ex: Qual o valor mínimo para quitar à vista sem juros abusivos?"
+                class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"></textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Resposta obtida / Plano de ação (Opcional)</label>
+              <input type="text" id="doubt-answer" placeholder="Preencha agora ou depois quando o credor responder..."
+                class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500" />
+            </div>
+            <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm transition flex items-center justify-center gap-2">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              Salvar Dúvida na Lista
+            </button>
+          </form>
+
+          <!-- Lista das Dúvidas do Usuário -->
+          <div class="pt-2 space-y-3">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Suas Dúvidas Registradas</h3>
+            <div id="user-doubts-list" class="space-y-3">
+              <!-- Renderizado via JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Coluna Direita: Guia Prático de Negociação & Perguntas Frequentes (6 colunas) -->
+        <div class="lg:col-span-6 space-y-5">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 space-y-4">
+            <div class="flex items-center gap-2.5 border-b border-slate-100 pb-4">
+              <div class="p-2 bg-emerald-50 rounded-xl text-emerald-600">
+                <i data-lucide="book-open-check" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h2 class="text-lg font-bold text-slate-900">Guia Inteligente de Quitação</h2>
+                <p class="text-xs text-slate-500">Respostas práticas para negociar sem comprometer sua renda</p>
+              </div>
+            </div>
+
+            <div id="faq-accordion" class="space-y-2.5">
+              <!-- FAQ 1 -->
+              <details class="group border border-slate-200 rounded-xl p-3.5 open:bg-slate-50 transition" open>
+                <summary class="font-semibold text-sm text-slate-900 cursor-pointer list-none flex items-center justify-between">
+                  <span>1. Como saber qual parcela cabe no meu bolso sem sufocar?</span>
+                  <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 group-open:rotate-180 transition"></i>
+                </summary>
+                <p class="text-xs text-slate-600 mt-2.5 leading-relaxed">
+                  A regra de ouro da educação financeira recomenda destinar no máximo <strong>30% da sua renda líquida</strong> para o pagamento de dívidas, garantindo primeiro 100% dos seus gastos essenciais (moradia, alimentação, contas básicas). Nunca aceite um acordo cuja parcela obrigue você a entrar no cheque especial ou atrasar contas básicas no mês seguinte.
+                </p>
+              </details>
+
+              <!-- FAQ 2 -->
+              <details class="group border border-slate-200 rounded-xl p-3.5 open:bg-slate-50 transition">
+                <summary class="font-semibold text-sm text-slate-900 cursor-pointer list-none flex items-center justify-between">
+                  <span>2. Vale a pena trocar várias dívidas caras por um empréstimo mais barato?</span>
+                  <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 group-open:rotate-180 transition"></i>
+                </summary>
+                <p class="text-xs text-slate-600 mt-2.5 leading-relaxed">
+                  <strong>Sim, desde que o CET (Custo Efetivo Total) seja menor!</strong> Cartão de crédito rotativo e cheque especial costumam cobrar de 8% a 15% ao mês. Trocar essas dívidas por um empréstimo consignado ou com garantia (juros de 1,5% a 3% ao mês) reduz drasticamente o saldo e unifica tudo em uma única parcela dentro do seu limite seguro.
+                </p>
+              </details>
+
+              <!-- FAQ 3 -->
+              <details class="group border border-slate-200 rounded-xl p-3.5 open:bg-slate-50 transition">
+                <summary class="font-semibold text-sm text-slate-900 cursor-pointer list-none flex items-center justify-between">
+                  <span>3. O que exigir na hora de negociar com o banco ou credor?</span>
+                  <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 group-open:rotate-180 transition"></i>
+                </summary>
+                <ul class="text-xs text-slate-600 mt-2.5 space-y-1.5 list-disc pl-4 leading-relaxed">
+                  <li>Peça o <strong>CET (Custo Efetivo Total)</strong> anual e mensal, não apenas a taxa nominal.</li>
+                  <li>Informe o teto máximo da parcela que você pode pagar (calculado na Aba 1) e não ceda à pressão por parcelas maiores.</li>
+                  <li>Se tiver algum valor guardado, peça desconto para <strong>quitação à vista</strong> (descontos costumam variar de 40% a 90% em dívidas atrasadas).</li>
+                  <li>Exija o termo de acordo por escrito antes de pagar o primeiro boleto.</li>
+                </ul>
+              </details>
+
+              <!-- FAQ 4 -->
+              <details class="group border border-slate-200 rounded-xl p-3.5 open:bg-slate-50 transition">
+                <summary class="font-semibold text-sm text-slate-900 cursor-pointer list-none flex items-center justify-between">
+                  <span>4. O que é o direito ao "Mínimo Existencial" (Lei do Superendividamento)?</span>
+                  <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 group-open:rotate-180 transition"></i>
+                </summary>
+                <p class="text-xs text-slate-600 mt-2.5 leading-relaxed">
+                  Pela Lei nº 14.181/2021, nenhum consumidor pode ter sua renda comprometida a ponto de ficar sem recursos para sua subsistência básica (moradia, alimentação, saúde). Você pode solicitar uma audiência de repactuação global de dívidas no Procon ou Tribunal de Justiça da sua cidade para reunir todos os credores de uma vez.
+                </p>
+              </details>
+            </div>
+          </div>
+
+          <!-- Conferidor de oferta do credor + dicas extras -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 space-y-4">
+            <div class="flex items-center gap-2.5 border-b border-slate-100 pb-4">
+              <div class="p-2 bg-sky-50 rounded-xl text-sky-600">
+                <i data-lucide="scale" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h2 class="text-lg font-bold text-slate-900">Conferir oferta do credor</h2>
+                <p class="text-xs text-slate-500">Veja se a parcela proposta cabe no seu limite seguro (<strong id="offer-safe">R$ 0,00</strong>)</p>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Dívida em negociação</label>
+                <select id="offer-debt" onchange="checkOffer()" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Nova parcela proposta (R$)</label>
+                <input type="number" id="offer-value" min="0" step="10" placeholder="0,00" oninput="checkOffer()"
+                  class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500" />
+              </div>
+            </div>
+            <p id="offer-result" class="text-xs rounded-xl px-3.5 py-3 bg-slate-50 text-slate-600 leading-relaxed">Escolha a dívida e digite a parcela que o credor ofereceu.</p>
+            <ul class="text-xs text-slate-600 space-y-2 list-disc pl-4 leading-relaxed">
+              <li><strong>Peça o saldo atualizado por escrito</strong> e confira juros, multa e encargos antes de aceitar.</li>
+              <li><strong>Evite trocar dívida cara por outra cara.</strong> Compare o CET das duas antes de assinar.</li>
+              <li><strong>Guarde todos os comprovantes</strong> e peça a declaração de quitação depois da última parcela.</li>
+              <li><strong>Procure orientação gratuita</strong> no Procon, na Defensoria Pública ou no programa Desenrola, se houver campanha ativa.</li>
+            </ul>
+          </div>
+
+          <!-- Checklist Rápido antes de fechar acordo -->
+          <div class="bg-slate-900 text-white rounded-2xl p-5 sm:p-6 space-y-3">
+            <h3 class="font-bold text-base flex items-center gap-2 text-emerald-400">
+              <i data-lucide="check-square" class="w-5 h-5"></i>
+              Checklist antes de assinar qualquer acordo
+            </h3>
+            <div class="space-y-2 text-xs text-slate-200">
+              <label class="flex items-center gap-2.5 cursor-pointer">
+                <input type="checkbox" data-chk="0" onchange="toggleChk(this)" class="rounded text-emerald-500 focus:ring-0" />
+                <span>A soma de todas as parcelas ficou abaixo do meu <strong>Limite Seguro</strong>?</span>
+              </label>
+              <label class="flex items-center gap-2.5 cursor-pointer">
+                <input type="checkbox" data-chk="1" onchange="toggleChk(this)" class="rounded text-emerald-500 focus:ring-0" />
+                <span>Cancelei ou reduzi o limite do cartão de crédito para não gerar nova bola de neve?</span>
+              </label>
+              <label class="flex items-center gap-2.5 cursor-pointer">
+                <input type="checkbox" data-chk="2" onchange="toggleChk(this)" class="rounded text-emerald-500 focus:ring-0" />
+                <span>Confirmei que o nome sai dos órgãos de proteção (SPC/Serasa) em até 5 dias úteis após o 1º pagamento?</span>
+              </label>
+              <label class="flex items-center gap-2.5 cursor-pointer">
+                <input type="checkbox" data-chk="3" onchange="toggleChk(this)" class="rounded text-emerald-500 focus:ring-0" />
+                <span>Guardei o termo de acordo e os comprovantes, e vou pedir a declaração de quitação no final?</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Rodapé -->
+  <footer class="bg-white border-t border-slate-200 py-4 mt-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <p><strong>QuitaFácil</strong> — Seus dados ficam salvos automaticamente apenas no seu navegador.</p>
+      <p>Simulação educativa para planejamento financeiro pessoal.</p>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- LÓGICA DA APLICAÇÃO (JAVASCRIPT)                                      -->
+  <!-- ===================================================================== -->
+  <script>
+    // Chave de armazenamento no localStorage
+    const STORAGE_KEY = 'quitafacil_app_state_v1';
+
+    // Estado global da aplicação
+    let state = {
+      income: 4500,
+      essentialsMode: 'simple', // 'simple' | 'detailed'
+      essentialsSimple: 2300,
+      essentialsDetailed: {
+        housing: 1200,
+        food: 600,
+        bills: 300,
+        transport: 200
+      },
+      limitPct: 30,
+      debts: [
+        {
+          id: 'd1',
+          name: 'Cartão de Crédito Rotativo',
+          balance: 3200,
+          rate: 12.5,
+          installment: 380,
+          status: 'Em atraso',
+          paid: false
+        },
+        {
+          id: 'd2',
+          name: 'Empréstimo Pessoal Banco',
+          balance: 6800,
+          rate: 3.4,
+          installment: 450,
+          status: 'Em dia',
+          paid: false
+        },
+        {
+          id: 'd3',
+          name: 'Parcelamento Loja / Carnê',
+          balance: 1150,
+          rate: 2.1,
+          installment: 230,
+          status: 'Em dia',
+          paid: false
+        }
+      ],
+      doubts: [
+        {
+          id: 'q1',
+          creditor: 'Cartão de Crédito',
+          question: 'Consigo trocar o rotativo do cartão por um parcelamento com juros menores ou desconto à vista?',
+          answer: 'Ligar na central de renegociação e pedir proposta com CET abaixo de 3% a.m.',
+          resolved: false
+        }
+      ],
+      simulator: {
+        monthlyBudget: 1350,
+        strategy: 'avalanche' // 'avalanche' | 'snowball'
+      }
+    };
+
+    let debtChartInstance = null;
+    let confirmCallback = null;
+
+    // Formatação em Real Brasileiro (R$)
+    function formatBRL(value) {
+      const num = Number(value) || 0;
+      return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    // Notificações Toast não-intrusivas
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-rose-600 text-white'
+        : type === 'warning'
+        ? 'bg-amber-600 text-white'
+        : 'bg-slate-900 text-white border border-slate-700';
+
+      toast.className = `${colors} pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium flex items-center justify-between gap-3 transition-all duration-300 transform translate-y-2 opacity-0`;
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    // Modal de confirmação customizado
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      confirmCallback = onConfirm;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      confirmCallback = null;
+    }
+
+    document.getElementById('confirm-cancel-btn').addEventListener('click', closeConfirmModal);
+    document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+      if (confirmCallback) confirmCallback();
+      closeConfirmModal();
+    });
+
+    // Persistência LocalStorage
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.error('Erro ao salvar no localStorage:', e);
+      }
+    }
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          state = { ...state, ...parsed };
+        }
+      } catch (e) {
+        console.error('Erro ao carregar localStorage:', e);
+      }
+    }
+
+    // Navegação entre abas
+    function switchTab(tabName) {
+      const views = ['dashboard', 'simulator', 'doubts'];
+      views.forEach(v => {
+        const section = document.getElementById(`view-${v}`);
+        const btn = document.getElementById(`tab-btn-${v}`);
+        if (v === tabName) {
+          section.classList.remove('hidden');
+          btn.classList.add('tab-active');
+          btn.classList.remove('font-medium');
+        } else {
+          section.classList.add('hidden');
+          btn.classList.remove('tab-active');
+          btn.classList.add('font-medium');
+        }
+      });
+
+      if (tabName === 'simulator') {
+        updateSimulatorUI();
+      }
+      lucide.createIcons();
+    }
+
+    // Cálculos Centrais de Capacidade Financeira
+    function getTotalEssentials() {
+      if (state.essentialsMode === 'simple') {
+        return Number(state.essentialsSimple) || 0;
+      }
+      const d = state.essentialsDetailed;
+      return (Number(d.housing) || 0) + (Number(d.food) || 0) + (Number(d.bills) || 0) + (Number(d.transport) || 0);
+    }
+
+    function getBudgetMetrics() {
+      const income = Number(state.income) || 0;
+      const essentials = getTotalEssentials();
+      const freeAfterEssentials = Math.max(0, income - essentials);
+      const pctLimit = Number(state.limitPct) || 30;
+
+      // O limite seguro considera o percentual escolhido da renda líquida,
+      // mas nunca pode ultrapassar o saldo livre real após pagar os gastos essenciais.
+      const ruleCap = income * (pctLimit / 100);
+      const safeLimit = Math.min(ruleCap, freeAfterEssentials);
+
+      const activeDebts = state.debts.filter(d => !d.paid);
+      const totalDebt = activeDebts.reduce((acc, d) => acc + (Number(d.balance) || 0), 0);
+      const currentInstallments = activeDebts.reduce((acc, d) => acc + (Number(d.installment) || 0), 0);
+
+      // Juros médio ponderado pelo saldo
+      const weightedRate = totalDebt > 0
+        ? activeDebts.reduce((acc, d) => acc + ((Number(d.balance) || 0) * (Number(d.rate) || 0)), 0) / totalDebt
+        : 0;
+
+      const commitmentPct = income > 0 ? (currentInstallments / income) * 100 : 0;
+
+      return {
+        income,
+        essentials,
+        freeAfterEssentials,
+        pctLimit,
+        ruleCap,
+        safeLimit,
+        activeDebts,
+        totalDebt,
+        currentInstallments,
+        weightedRate,
+        commitmentPct
+      };
+    }
+
+    // Handlers de Orçamento e Gastos Essenciais
+    function toggleEssentialMode() {
+      if (state.essentialsMode === 'simple') {
+        state.essentialsMode = 'detailed';
+        document.getElementById('essentials-simple-box').classList.add('hidden');
+        document.getElementById('essentials-detailed-box').classList.remove('hidden');
+        document.getElementById('btn-toggle-essentials').textContent = 'Usar valor único';
+        syncDetailedInputsFromState();
+      } else {
+        state.essentialsSimple = getTotalEssentials();
+        state.essentialsMode = 'simple';
+        document.getElementById('essentials-simple-box').classList.remove('hidden');
+        document.getElementById('essentials-detailed-box').classList.add('hidden');
+        document.getElementById('btn-toggle-essentials').textContent = 'Detalhar categorias';
+        document.getElementById('input-essentials-total').value = state.essentialsSimple;
+      }
+      saveState();
+      renderAll();
+    }
+
+    function syncDetailedInputsFromState() {
+      document.getElementById('ess-housing').value = state.essentialsDetailed.housing || '';
+      document.getElementById('ess-food').value = state.essentialsDetailed.food || '';
+      document.getElementById('ess-bills').value = state.essentialsDetailed.bills || '';
+      document.getElementById('ess-transport').value = state.essentialsDetailed.transport || '';
+      document.getElementById('ess-detailed-sum').textContent = formatBRL(getTotalEssentials());
+    }
+
+    function handleDetailedEssentialsChange() {
+      state.essentialsDetailed = {
+        housing: Number(document.getElementById('ess-housing').value) || 0,
+        food: Number(document.getElementById('ess-food').value) || 0,
+        bills: Number(document.getElementById('ess-bills').value) || 0,
+        transport: Number(document.getElementById('ess-transport').value) || 0
+      };
+      document.getElementById('ess-detailed-sum').textContent = formatBRL(getTotalEssentials());
+      saveState();
+      renderAll();
+    }
+
+    function handleBudgetChange() {
+      state.income = Number(document.getElementById('input-income').value) || 0;
+      if (state.essentialsMode === 'simple') {
+        state.essentialsSimple = Number(document.getElementById('input-essentials-total').value) || 0;
+      }
+      state.limitPct = Number(document.getElementById('input-limit-pct').value) || 30;
+      saveState();
+      renderAll();
+    }
+
+    // CRUD de Dívidas
+    function saveDebt(event) {
+      event.preventDefault();
+      const id = document.getElementById('debt-id').value;
+      const name = document.getElementById('debt-name').value.trim();
+      const balance = Number(document.getElementById('debt-balance').value) || 0;
+      const rate = Number(document.getElementById('debt-rate').value) || 0;
+      let installment = Number(document.getElementById('debt-installment').value) || 0;
+      const status = document.getElementById('debt-status').value;
+
+      if (!name || balance <= 0) {
+        showToast('Preencha o nome e um saldo devedor maior que zero.', 'error');
+        return;
+      }
+
+      // Se o usuário não informar parcela mínima, estima 5% do saldo ou juros + 2%
+      if (installment <= 0) {
+        installment = Math.max(25, Math.round(balance * Math.max(0.05, (rate / 100) + 0.02)));
+      }
+
+      if (id) {
+        const idx = state.debts.findIndex(d => d.id === id);
+        if (idx !== -1) {
+          state.debts[idx] = { ...state.debts[idx], name, balance, rate, installment, status };
+          showToast('Dívida atualizada com sucesso!');
+        }
+      } else {
+        state.debts.push({
+          id: 'd_' + Date.now(),
+          name,
+          balance,
+          rate,
+          installment,
+          status,
+          paid: false
+        });
+        showToast('Dívida adicionada ao seu plano!');
+      }
+
+      cancelEditDebt();
+      saveState();
+      renderAll();
+    }
+
+    function editDebt(id) {
+      const debt = state.debts.find(d => d.id === id);
+      if (!debt) return;
+
+      document.getElementById('debt-id').value = debt.id;
+      document.getElementById('debt-name').value = debt.name;
+      document.getElementById('debt-balance').value = debt.balance;
+      document.getElementById('debt-rate').value = debt.rate;
+      document.getElementById('debt-installment').value = debt.installment;
+      document.getElementById('debt-status').value = debt.status;
+
+      document.getElementById('debt-form-title').textContent = 'Editar Dívida';
+      document.getElementById('btn-submit-debt').innerHTML = `<i data-lucide="save" class="w-4 h-4"></i><span>Salvar Alterações</span>`;
+      document.getElementById('btn-cancel-edit').classList.remove('hidden');
+      lucide.createIcons();
+      document.getElementById('debt-name').focus();
+    }
+
+    function cancelEditDebt() {
+      document.getElementById('debt-form').reset();
+      document.getElementById('debt-id').value = '';
+      document.getElementById('debt-form-title').textContent = 'Cadastrar Nova Dívida';
+      document.getElementById('btn-submit-debt').innerHTML = `<i data-lucide="plus-circle" class="w-4 h-4"></i><span>Adicionar Dívida</span>`;
+      document.getElementById('btn-cancel-edit').classList.add('hidden');
+      lucide.createIcons();
+    }
+
+    function toggleDebtPaid(id) {
+      const debt = state.debts.find(d => d.id === id);
+      if (!debt) return;
+      debt.paid = !debt.paid;
+      showToast(debt.paid ? `Parabéns! "${debt.name}" marcada como quitada!` : `"${debt.name}" reaberta.`);
+      saveState();
+      renderAll();
+    }
+
+    function deleteDebt(id) {
+      const debt = state.debts.find(d => d.id === id);
+      if (!debt) return;
+      openConfirmModal(
+        'Excluir dívida',
+        `Deseja remover "${debt.name}" (${formatBRL(debt.balance)}) da sua lista?`,
+        () => {
+          state.debts = state.debts.filter(d => d.id !== id);
+          saveState();
+          renderAll();
+          showToast('Dívida removida.');
+        }
+      );
+    }
+
+    // Renderização do Painel Principal e Lista de Dívidas
+    function renderDashboard() {
+      const m = getBudgetMetrics();
+
+      // Sincroniza inputs de orçamento
+      if (document.activeElement !== document.getElementById('input-income')) {
+        document.getElementById('input-income').value = m.income || '';
+      }
+      if (state.essentialsMode === 'simple') {
+        document.getElementById('essentials-simple-box').classList.remove('hidden');
+        document.getElementById('essentials-detailed-box').classList.add('hidden');
+        document.getElementById('btn-toggle-essentials').textContent = 'Detalhar categorias';
+        if (document.activeElement !== document.getElementById('input-essentials-total')) {
+          document.getElementById('input-essentials-total').value = state.essentialsSimple || '';
+        }
+      } else {
+        document.getElementById('essentials-simple-box').classList.add('hidden');
+        document.getElementById('essentials-detailed-box').classList.remove('hidden');
+        document.getElementById('btn-toggle-essentials').textContent = 'Usar valor único';
+        syncDetailedInputsFromState();
+      }
+
+      document.getElementById('input-limit-pct').value = m.pctLimit;
+      document.getElementById('limit-pct-display').textContent = `${m.pctLimit}% da renda`;
+
+      // KPIs
+      document.getElementById('kpi-income').textContent = formatBRL(m.income);
+      document.getElementById('kpi-free-after-essentials').textContent = `Saldo após essenciais: ${formatBRL(m.freeAfterEssentials)}`;
+
+      document.getElementById('kpi-safe-installment').textContent = formatBRL(m.safeLimit);
+      document.getElementById('kpi-safe-rule-label').textContent =
+        m.safeLimit < m.ruleCap
+          ? `Limitado pelo saldo livre após essenciais`
+          : `Baseado em ${m.pctLimit}% da renda líquida`;
+
+      document.getElementById('kpi-total-debt').textContent = formatBRL(m.totalDebt);
+      document.getElementById('kpi-debt-count').textContent = `${m.activeDebts.length} dívida(s) ativa(s)`;
+
+      document.getElementById('kpi-current-installments').textContent = formatBRL(m.currentInstallments);
+      document.getElementById('kpi-commitment-pct').textContent = `${m.commitmentPct.toFixed(1)}% da renda comprometida`;
+
+      // Card Escuro de Capacidade Segura
+      document.getElementById('card-safe-limit').textContent = formatBRL(m.safeLimit);
+      document.getElementById('banner-safe-limit').textContent = formatBRL(m.safeLimit);
+
+      const essPct = m.income > 0 ? Math.min(100, (m.essentials / m.income) * 100) : 0;
+      const safePct = m.income > 0 ? Math.min(100 - essPct, (m.safeLimit / m.income) * 100) : 0;
+      const freePct = Math.max(0, 100 - essPct - safePct);
+
+      document.getElementById('bar-essentials').style.width = `${essPct}%`;
+      document.getElementById('bar-safe-debt').style.width = `${safePct}%`;
+      document.getElementById('bar-free-buffer').style.width = `${freePct}%`;
+
+      document.getElementById('pct-ess-label').textContent = `${essPct.toFixed(0)}%`;
+      document.getElementById('pct-debt-label').textContent = `${safePct.toFixed(0)}%`;
+      document.getElementById('pct-free-label').textContent = `${freePct.toFixed(0)}%`;
+
+      const safeBadge = document.getElementById('safe-calc-badge');
+      const safeExp = document.getElementById('safe-limit-explanation');
+      if (m.income <= 0) {
+        safeBadge.textContent = 'Informe a renda';
+        safeExp.textContent = 'Digite sua renda líquida acima para calcularmos sua parcela máxima ideal.';
+      } else if (m.freeAfterEssentials <= 0) {
+        safeBadge.textContent = 'Orçamento Negativo';
+        safeBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-semibold';
+        safeExp.textContent = 'Seus gastos essenciais já consomem toda a renda. Será preciso cortar gastos fixos ou gerar renda extra antes de assumir parcelas.';
+      } else {
+        safeBadge.textContent = 'Margem Calculada';
+        safeBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold';
+        safeExp.textContent = `Você pode comprometer até ${formatBRL(m.safeLimit)}/mês com dívidas e ainda manter ${formatBRL(Math.max(0, m.freeAfterEssentials - m.safeLimit))} livres para imprevistos.`;
+      }
+
+      // Banner de Saúde Financeira no Topo
+      const banner = document.getElementById('health-banner');
+      const iconWrap = document.getElementById('health-icon-wrap');
+      const hTitle = document.getElementById('health-title');
+      const hDesc = document.getElementById('health-desc');
+
+      if (m.totalDebt === 0) {
+        banner.className = 'rounded-2xl p-4 sm:p-5 border transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 bg-emerald-50 border-emerald-200 text-emerald-950';
+        iconWrap.className = 'p-2.5 rounded-xl bg-emerald-100 text-emerald-700 shrink-0 mt-0.5';
+        hTitle.textContent = 'Nenhuma dívida ativa no momento!';
+        hDesc.textContent = 'Cadastre suas dívidas abaixo para descobrir o prazo exato de quitação e a melhor parcela para o seu bolso.';
+      } else if (m.currentInstallments > m.safeLimit) {
+        const excess = m.currentInstallments - m.safeLimit;
+        banner.className = 'rounded-2xl p-4 sm:p-5 border transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 bg-rose-50 border-rose-200 text-rose-950';
+        iconWrap.className = 'p-2.5 rounded-xl bg-rose-100 text-rose-700 shrink-0 mt-0.5';
+        hTitle.textContent = `Alerta: Parcelas atuais ultrapassam seu limite seguro em ${formatBRL(excess)}/mês`;
+        hDesc.textContent = `Hoje suas parcelas somam ${formatBRL(m.currentInstallments)}, mas o recomendado para não comprometer sua renda é até ${formatBRL(m.safeLimit)}. Use o simulador para renegociar prazos ou juros.`;
+      } else {
+        const extraCapacity = m.safeLimit - m.currentInstallments;
+        banner.className = 'rounded-2xl p-4 sm:p-5 border transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 bg-emerald-50 border-emerald-200 text-emerald-950';
+        iconWrap.className = 'p-2.5 rounded-xl bg-emerald-100 text-emerald-700 shrink-0 mt-0.5';
+        hTitle.textContent = 'Parcelas atuais dentro do limite seguro!';
+        hDesc.textContent = extraCapacity > 20
+          ? `Você ainda tem ${formatBRL(extraCapacity)}/mês de margem segura para acelerar a quitação e economizar juros no Simulador.`
+          : 'Suas parcelas respeitam o limite ideal do seu orçamento.';
+      }
+
+      // Lista de Dívidas
+      const container = document.getElementById('debts-list-container');
+      const paidCount = state.debts.filter(d => d.paid).length;
+      document.getElementById('active-debts-badge').textContent = m.activeDebts.length;
+      document.getElementById('paid-debts-badge').textContent = paidCount;
+      document.getElementById('debt-list-subtitle').textContent = `Juros médio ponderado: ${m.weightedRate.toFixed(2).replace('.', ',')}% a.m.`;
+
+      if (state.debts.length === 0) {
+        container.innerHTML = `
+          <div class="p-8 text-center text-slate-500">
+            <p class="text-sm font-medium">Nenhuma dívida cadastrada ainda.</p>
+            <p class="text-xs mt-1">Use o formulário acima para incluir seus cartões, empréstimos ou financiamentos.</p>
+          </div>
+        `;
+      } else {
+        // Ordena ativas primeiro (maiores juros no topo) e quitadas depois
+        const sortedDebts = [...state.debts].sort((a, b) => {
+          if (a.paid !== b.paid) return a.paid ? 1 : -1;
+          return b.rate - a.rate;
+        });
+
+        container.innerHTML = sortedDebts.map(d => {
+          const statusColor = d.paid
+            ? 'bg-emerald-100 text-emerald-800'
+            : d.status === 'Em atraso'
+            ? 'bg-rose-100 text-rose-800'
+            : d.status === 'Negociada'
+            ? 'bg-sky-100 text-sky-800'
+            : 'bg-slate-100 text-slate-700';
+
+          const rateBadgeColor = d.rate >= 7
+            ? 'text-rose-600 bg-rose-50 border-rose-200'
+            : d.rate >= 3
+            ? 'text-amber-700 bg-amber-50 border-amber-200'
+            : 'text-emerald-700 bg-emerald-50 border-emerald-200';
+
+          return `
+            <div class="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50/80 transition ${d.paid ? 'opacity-60 bg-slate-50/40' : ''}">
+              <div class="space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-bold text-slate-900 text-sm sm:text-base ${d.paid ? 'line-through' : ''}">${escapeHTML(d.name)}</span>
+                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${statusColor}">
+                    ${d.paid ? 'Quitada' : escapeHTML(d.status)}
+                  </span>
+                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${rateBadgeColor}">
+                    ${Number(d.rate).toFixed(2).replace('.', ',')}% juros/mês
+                  </span>
+                </div>
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                  <span>Saldo: <strong class="text-slate-800">${formatBRL(d.balance)}</strong></span>
+                  <span>Parcela atual: <strong class="text-slate-800">${formatBRL(d.installment)}/mês</strong></span>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1.5 self-end sm:self-center">
+                <button onclick="toggleDebtPaid('${d.id}')" title="${d.paid ? 'Reabrir dívida' : 'Marcar como quitada'}"
+                  class="p-2 rounded-xl border border-slate-200 hover:bg-emerald-50 hover:border-emerald-200 text-slate-600 hover:text-emerald-700 transition">
+                  <i data-lucide="${d.paid ? 'rotate-ccw' : 'check'}" class="w-4 h-4"></i>
+                </button>
+                <button onclick="editDebt('${d.id}')" title="Editar dívida"
+                  class="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition">
+                  <i data-lucide="pencil" class="w-4 h-4"></i>
+                </button>
+                <button onclick="deleteDebt('${d.id}')" title="Excluir dívida"
+                  class="p-2 rounded-xl border border-slate-200 hover:bg-rose-50 hover:border-rose-200 text-slate-600 hover:text-rose-600 transition">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    // =========================================================================
+    // MOTOR DE SIMULAÇÃO (AVALANCHE VS. BOLA DE NEVE)
+    // =========================================================================
+    function runPayoffSimulation(debtsInput, monthlyBudget, strategy) {
+      const active = debtsInput
+        .filter(d => !d.paid && d.balance > 0)
+        .map(d => ({
+          id: d.id,
+          name: d.name,
+          balance: Number(d.balance),
+          initialBalance: Number(d.balance),
+          rate: (Number(d.rate) || 0) / 100,
+          ratePct: Number(d.rate) || 0,
+          minPayment: Number(d.installment) || 0,
+          paidOffMonth: null
+        }));
+
+      if (active.length === 0) {
+        return {
+          months: 0,
+          totalPaid: 0,
+          totalInterest: 0,
+          principal: 0,
+          history: [0],
+          payoffOrder: [],
+          budgetInsufficient: false
+        };
+      }
+
+      const principal = active.reduce((s, d) => s + d.initialBalance, 0);
+
+      // Ordena conforme estratégia escolhida
+      const sortFn = strategy === 'avalanche'
+        ? (a, b) => b.rate - a.rate || a.balance - b.balance
+        : (a, b) => a.balance - b.balance || b.rate - a.rate;
+
+      active.sort(sortFn);
+
+      let months = 0;
+      let totalPaid = 0;
+      let totalInterest = 0;
+      const history = [principal];
+      const maxMonths = 240; // Teto de 20 anos para evitar loop infinito se juros > parcela
+      let budgetInsufficient = false;
+
+      // Juros do primeiro mês para checar se a parcela cobre ao menos os juros
+      const firstMonthInterest = active.reduce((s, d) => s + d.balance * d.rate, 0);
+      if (monthlyBudget <= firstMonthInterest * 1.001) {
+        budgetInsufficient = true;
+      }
+
+      while (active.some(d => d.balance > 0.01) && months < maxMonths) {
+        months++;
+        let availableBudget = monthlyBudget;
+
+        // 1. Aplica juros mensais em cada dívida ativa
+        for (const d of active) {
+          if (d.balance > 0) {
+            const interest = d.balance * d.rate;
+            d.balance += interest;
+            totalInterest += interest;
+          }
+        }
+
+        // 2. Paga o mínimo proporcional ou integral de cada dívida (respeitando o teto mensal)
+        const totalMinRequired = active.reduce((s, d) => s + (d.balance > 0 ? Math.min(d.balance, d.minPayment) : 0), 0);
+
+        if (totalMinRequired <= availableBudget) {
+          for (const d of active) {
+            if (d.balance > 0) {
+              const pay = Math.min(d.balance, d.minPayment);
+              d.balance -= pay;
+              availableBudget -= pay;
+              totalPaid += pay;
+              if (d.balance <= 0.01 && d.paidOffMonth === null) {
+                d.balance = 0;
+                d.paidOffMonth = months;
+              }
+            }
+          }
+        } else {
+          // Se o orçamento escolhido é menor que a soma das parcelas atuais (renegociação),
+          // distribui proporcionalmente ao saldo e joga qualquer sobra na prioritária
+          const currentTotalBal = active.reduce((s, d) => s + d.balance, 0);
+          for (const d of active) {
+            if (d.balance > 0 && availableBudget > 0) {
+              const share = Math.min(d.balance, (d.balance / currentTotalBal) * monthlyBudget);
+              d.balance -= share;
+              availableBudget -= share;
+              totalPaid += share;
+              if (d.balance <= 0.01 && d.paidOffMonth === null) {
+                d.balance = 0;
+                d.paidOffMonth = months;
+              }
+            }
+          }
+        }
+
+        // 3. Direciona toda a sobra (efeito bola de neve / avalanche) para a dívida prioritária
+        for (const d of active) {
+          if (d.balance > 0 && availableBudget > 0.005) {
+            const extraPay = Math.min(d.balance, availableBudget);
+            d.balance -= extraPay;
+            availableBudget -= extraPay;
+            totalPaid += extraPay;
+            if (d.balance <= 0.01 && d.paidOffMonth === null) {
+              d.balance = 0;
+              d.paidOffMonth = months;
+            }
+          }
+        }
+
+        const remainingTotal = active.reduce((s, d) => s + d.balance, 0);
+        history.push(Math.max(0, Math.round(remainingTotal * 100) / 100));
+      }
+
+      return {
+        months,
+        totalPaid,
+        totalInterest,
+        principal,
+        history,
+        payoffOrder: active,
+        budgetInsufficient: budgetInsufficient || months >= maxMonths
+      };
+    }
+
+    function setStrategy(strat) {
+      state.simulator.strategy = strat;
+      saveState();
+      updateSimulatorUI();
+    }
+
+    function setSimulatorToSafeLimit() {
+      const m = getBudgetMetrics();
+      state.simulator.monthlyBudget = Math.max(50, Math.round(m.safeLimit));
+      saveState();
+      updateSimulatorUI();
+      showToast('Parcela ajustada para o seu Limite Seguro!');
+    }
+
+    function setSimulatorToCurrentSum() {
+      const m = getBudgetMetrics();
+      state.simulator.monthlyBudget = Math.max(50, Math.round(m.currentInstallments));
+      saveState();
+      updateSimulatorUI();
+    }
+
+    function handleSimulatorSlider() {
+      state.simulator.monthlyBudget = Number(document.getElementById('sim-monthly-budget').value) || 50;
+      saveState();
+      updateSimulatorUI();
+    }
+
+    function updateSimulatorUI() {
+      const m = getBudgetMetrics();
+      const slider = document.getElementById('sim-monthly-budget');
+
+      // Ajusta máximo dinâmico do slider com base na renda ou total da dívida
+      const dynamicMax = Math.max(2000, Math.ceil((Math.max(m.income, m.totalDebt * 0.5, m.currentInstallments * 1.5)) / 100) * 100);
+      slider.max = dynamicMax;
+
+      if (!state.simulator.monthlyBudget || state.simulator.monthlyBudget < 50) {
+        state.simulator.monthlyBudget = Math.max(50, Math.round(m.safeLimit || m.currentInstallments || 300));
+      }
+      if (state.simulator.monthlyBudget > dynamicMax) {
+        state.simulator.monthlyBudget = dynamicMax;
+      }
+
+      slider.value = state.simulator.monthlyBudget;
+      const budget = state.simulator.monthlyBudget;
+
+      document.getElementById('btn-safe-val-label').textContent = formatBRL(m.safeLimit);
+      document.getElementById('btn-curr-val-label').textContent = formatBRL(m.currentInstallments);
+      document.getElementById('sim-budget-display').textContent = formatBRL(budget);
+
+      const pctOfIncome = m.income > 0 ? (budget / m.income) * 100 : 0;
+      document.getElementById('sim-budget-pct-income').textContent = `${pctOfIncome.toFixed(1)}% da sua renda líquida`;
+
+      // Estilo visual dos botões de estratégia
+      const btnAv = document.getElementById('btn-strat-avalanche');
+      const btnSn = document.getElementById('btn-strat-snowball');
+      if (state.simulator.strategy === 'avalanche') {
+        btnAv.className = 'text-left p-4 rounded-2xl border-2 border-emerald-500 bg-emerald-50/50 transition';
+        btnSn.className = 'text-left p-4 rounded-2xl border-2 border-slate-200 bg-white hover:border-slate-300 transition';
+      } else {
+        btnSn.className = 'text-left p-4 rounded-2xl border-2 border-sky-500 bg-sky-50/50 transition';
+        btnAv.className = 'text-left p-4 rounded-2xl border-2 border-slate-200 bg-white hover:border-slate-300 transition';
+      }
+
+      // Alerta de Zona Segura vs Zona de Risco
+      const zoneAlert = document.getElementById('sim-zone-alert');
+      const zoneText = document.getElementById('sim-zone-text');
+      if (m.income > 0 && budget > m.freeAfterEssentials) {
+        zoneAlert.className = 'p-3.5 rounded-xl border text-xs sm:text-sm flex items-start gap-2.5 bg-rose-50 border-rose-200 text-rose-900';
+        zoneText.innerHTML = `<strong>Zona Crítica:</strong> Esta parcela ultrapassa todo o seu saldo livre após gastos essenciais (${formatBRL(m.freeAfterEssentials)}). Reduza o valor ou corte gastos fixos.`;
+      } else if (m.income > 0 && budget > m.safeLimit) {
+        zoneAlert.className = 'p-3.5 rounded-xl border text-xs sm:text-sm flex items-start gap-2.5 bg-amber-50 border-amber-200 text-amber-900';
+        zoneText.innerHTML = `<strong>Zona de Atenção:</strong> Acima do seu limite seguro de ${formatBRL(m.safeLimit)} (${m.pctLimit}% da renda). Você quitará mais rápido, mas ficará com pouca folga para imprevistos.`;
+      } else {
+        zoneAlert.className = 'p-3.5 rounded-xl border text-xs sm:text-sm flex items-start gap-2.5 bg-emerald-50 border-emerald-200 text-emerald-900';
+        zoneText.innerHTML = `<strong>Zona Segura:</strong> Parcela ideal dentro da sua capacidade financeira! Você quita suas dívidas mantendo seus gastos essenciais protegidos.`;
+      }
+
+      // Executa simulação principal e comparativa
+      const currentSim = runPayoffSimulation(state.debts, budget, state.simulator.strategy);
+      const otherStrat = state.simulator.strategy === 'avalanche' ? 'snowball' : 'avalanche';
+      const otherSim = runPayoffSimulation(state.debts, budget, otherStrat);
+
+      if (m.activeDebts.length === 0) {
+        document.getElementById('sim-res-months').textContent = '0 meses';
+        document.getElementById('sim-res-date').textContent = 'Você já está livre de dívidas!';
+        document.getElementById('sim-res-total-paid').textContent = 'R$ 0,00';
+        document.getElementById('sim-res-principal').textContent = 'Principal: R$ 0,00';
+        document.getElementById('sim-res-interest').textContent = 'R$ 0,00';
+        document.getElementById('sim-res-savings').textContent = 'R$ 0,00';
+        renderPayoffOrder([]);
+        renderChart([0]);
+        return;
+      }
+
+      if (currentSim.budgetInsufficient) {
+        document.getElementById('sim-res-months').textContent = '+240 meses';
+        document.getElementById('sim-res-date').textContent = 'Parcela menor que os juros mensais!';
+      } else {
+        document.getElementById('sim-res-months').textContent = `${currentSim.months} ${currentSim.months === 1 ? 'mês' : 'meses'}`;
+        const targetDate = new Date();
+        targetDate.setMonth(targetDate.getMonth() + currentSim.months);
+        const monthYear = targetDate.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+        document.getElementById('sim-res-date').textContent = `Previsão: ${monthYear}`;
+      }
+
+      document.getElementById('sim-res-total-paid').textContent = formatBRL(currentSim.totalPaid);
+      document.getElementById('sim-res-principal').textContent = `Dívida original: ${formatBRL(currentSim.principal)}`;
+      document.getElementById('sim-res-interest').textContent = formatBRL(currentSim.totalInterest);
+
+      const diffInterest = otherSim.totalInterest - currentSim.totalInterest;
+      const otherLabel = otherStrat === 'avalanche' ? 'Avalanche' : 'Bola de Neve';
+      if (Math.abs(diffInterest) < 1) {
+        document.getElementById('sim-res-savings').textContent = 'R$ 0,00';
+        document.getElementById('sim-res-savings-note').textContent = `Mesmo custo do método ${otherLabel}`;
+      } else if (diffInterest > 0) {
+        document.getElementById('sim-res-savings').textContent = `+ ${formatBRL(diffInterest)}`;
+        document.getElementById('sim-res-savings-note').textContent = `Economia em relação ao método ${otherLabel}`;
+      } else {
+        document.getElementById('sim-res-savings').textContent = `- ${formatBRL(Math.abs(diffInterest))}`;
+        document.getElementById('sim-res-savings-note').textContent = `Método ${otherLabel} economizaria este valor`;
+      }
+
+      renderPayoffOrder(currentSim.payoffOrder);
+      renderChart(currentSim.history);
+    }
+
+    function renderPayoffOrder(orderedDebts) {
+      const list = document.getElementById('payoff-order-list');
+      if (!orderedDebts || orderedDebts.length === 0) {
+        list.innerHTML = `<p class="text-xs text-slate-500 text-center py-6">Cadastre dívidas na Aba 1 para visualizar a ordem de quitação.</p>`;
+        return;
+      }
+
+      list.innerHTML = orderedDebts.map((d, idx) => {
+        const badge = idx === 0
+          ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">1º Alvo (Foco Total)</span>`
+          : `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600">${idx + 1}º da fila</span>`;
+
+        const monthLabel = d.paidOffMonth
+          ? `Quitada no <strong>${d.paidOffMonth}º mês</strong>`
+          : `Em amortização`;
+
+        return `
+          <div class="p-3.5 rounded-xl border ${idx === 0 ? 'border-emerald-300 bg-emerald-50/40' : 'border-slate-200 bg-slate-50/50'} space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-sm text-slate-900 truncate">${escapeHTML(d.name)}</span>
+              ${badge}
+            </div>
+            <div class="flex items-center justify-between text-xs text-slate-600">
+              <span>Saldo: <strong>${formatBRL(d.initialBalance)}</strong> (${d.ratePct.toFixed(1)}% a.m.)</span>
+              <span class="text-emerald-700">${monthLabel}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderChart(historyData) {
+      const ctx = document.getElementById('debtChart');
+      if (!ctx) return;
+
+      const labels = historyData.map((_, i) => i === 0 ? 'Hoje' : `Mês ${i}`);
+
+      if (debtChartInstance) {
+        debtChartInstance.destroy();
+      }
+
+      debtChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Saldo Devedor Total (R$)',
+            data: historyData,
+            borderColor: '#10b981',
+            backgroundColor: 'rgba(16, 185, 129, 0.14)',
+            borderWidth: 3,
+            fill: true,
+            tension: 0.25,
+            pointRadius: historyData.length > 36 ? 0 : 3,
+            pointHoverRadius: 5
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (context) => `Saldo: ${formatBRL(context.parsed.y)}`
+              }
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: {
+                callback: (value) => 'R$ ' + value.toLocaleString('pt-BR')
+              },
+              grid: { color: '#f1f5f9' }
+            },
+            x: {
+              grid: { display: false },
+              ticks: { maxTicksLimit: 10 }
+            }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // ABA 3: DÚVIDAS PESSOAIS & CHECKLIST DE NEGOCIAÇÃO
+    // =========================================================================
+    function addUserDoubt(event) {
+      event.preventDefault();
+      const debtId = document.getElementById('doubt-debt').value;
+      const linked = state.debts.find(d => d.id === debtId);
+      const creditor = document.getElementById('doubt-creditor').value.trim() || (linked ? linked.name : 'Geral');
+      const question = document.getElementById('doubt-question').value.trim();
+      const answer = document.getElementById('doubt-answer').value.trim();
+
+      if (!question) return;
+
+      state.doubts.unshift({
+        id: 'q_' + Date.now(),
+        creditor,
+        debtId,
+        question,
+        answer,
+        resolved: Boolean(answer)
+      });
+
+      document.getElementById('doubt-creditor').value = '';
+      document.getElementById('doubt-question').value = '';
+      document.getElementById('doubt-answer').value = '';
+      document.getElementById('doubt-debt').value = '';
+
+      saveState();
+      renderDoubts();
+      showToast('Dúvida registrada com sucesso!');
+    }
+
+    function toggleDoubtResolved(id) {
+      const item = state.doubts.find(q => q.id === id);
+      if (!item) return;
+      item.resolved = !item.resolved;
+      saveState();
+      renderDoubts();
+    }
+
+    function deleteDoubt(id) {
+      state.doubts = state.doubts.filter(q => q.id !== id);
+      saveState();
+      renderDoubts();
+      showToast('Dúvida removida.');
+    }
+
+    function renderDoubts() {
+      const list = document.getElementById('user-doubts-list');
+      const badge = document.getElementById('doubts-badge');
+      badge.textContent = state.doubts.length;
+      syncDoubtExtras();
+
+      if (state.doubts.length === 0) {
+        list.innerHTML = `<p class="text-xs text-slate-500 bg-slate-50 p-4 rounded-xl border border-slate-200/70">Você ainda não anotou dúvidas pessoais. Use o formulário acima para listar perguntas para os bancos.</p>`;
+        return;
+      }
+
+      list.innerHTML = state.doubts.map(q => `
+        <div class="p-4 rounded-xl border ${q.resolved ? 'border-emerald-200 bg-emerald-50/30' : 'border-slate-200 bg-slate-50/60'} space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-slate-200/80 text-slate-700 mb-1">
+                ${escapeHTML(q.creditor)}
+              </span>
+              ${(() => { const ld = state.debts.find(d => d.id === q.debtId); return ld ? `<span class="inline-block text-[11px] text-slate-500 ml-1.5">Saldo ${formatBRL(ld.balance)} · parcela ${formatBRL(ld.installment)}</span>` : ''; })()}
+              <p class="text-sm font-semibold text-slate-900 ${q.resolved ? 'line-through text-slate-500' : ''}">
+                ${escapeHTML(q.question)}
+              </p>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button onclick="toggleDoubtResolved('${q.id}')" title="Marcar como esclarecida"
+                class="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 text-slate-600 hover:text-emerald-700">
+                <i data-lucide="check" class="w-3.5 h-3.5"></i>
+              </button>
+              <button onclick="deleteDoubt('${q.id}')" title="Excluir dúvida"
+                class="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+          ${q.answer ? `<p class="text-xs text-emerald-800 bg-emerald-100/60 px-3 py-2 rounded-lg"><strong>Resposta / Nota:</strong> ${escapeHTML(q.answer)}</p>` : ''}
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // EXTRAS DA ABA 3: DÍVIDA RELACIONADA, CONFERIDOR DE OFERTA, CHECKLIST SALVO
+    // =========================================================================
+    function syncDoubtExtras() {
+      const opts = state.debts.map(d => `<option value="${d.id}">${escapeHTML(d.name)}</option>`).join('');
+      const a = document.getElementById('doubt-debt');
+      const b = document.getElementById('offer-debt');
+      if (a) { const v = a.value; a.innerHTML = '<option value="">Nenhuma / geral</option>' + opts; a.value = v; }
+      if (b) { const v = b.value; b.innerHTML = opts || '<option value="">Cadastre uma dívida primeiro</option>'; if (v) b.value = v; }
+      const s = document.getElementById('offer-safe');
+      if (s) s.textContent = formatBRL(getBudgetMetrics().safeLimit);
+      document.querySelectorAll('[data-chk]').forEach(el => {
+        el.checked = Boolean(state.checklist && state.checklist[el.dataset.chk]);
+      });
+      checkOffer();
+    }
+
+    function checkOffer() {
+      const out = document.getElementById('offer-result');
+      if (!out) return;
+      const offer = parseFloat(document.getElementById('offer-value').value);
+      const debt = state.debts.find(d => d.id === document.getElementById('offer-debt').value);
+      const base = 'text-xs rounded-xl px-3.5 py-3 leading-relaxed ';
+      if (!debt || !(offer >= 0)) {
+        out.className = base + 'bg-slate-50 text-slate-600';
+        out.textContent = 'Escolha a dívida e digite a parcela que o credor ofereceu.';
+        return;
+      }
+      const m = getBudgetMetrics();
+      const current = debt.paid ? m.currentInstallments : m.currentInstallments - (Number(debt.installment) || 0);
+      const total = current + offer;
+      if (total <= m.safeLimit) {
+        out.className = base + 'bg-emerald-50 text-emerald-800';
+        out.textContent = `Cabe no limite. Com essa parcela, você pagaria ${formatBRL(total)} por mês em dívidas e ainda sobrariam ${formatBRL(m.safeLimit - total)} dentro do limite seguro.`;
+      } else if (total <= m.freeAfterEssentials) {
+        out.className = base + 'bg-amber-50 text-amber-800';
+        out.textContent = `Passa do limite seguro em ${formatBRL(total - m.safeLimit)}. Ainda cabe depois dos essenciais, mas sem folga. Tente pedir mais prazo ou um desconto maior.`;
+      } else {
+        out.className = base + 'bg-rose-50 text-rose-800';
+        out.textContent = `Não cabe. O total de ${formatBRL(total)} passa do que sobra depois dos essenciais (${formatBRL(m.freeAfterEssentials)}). Não aceite sem renegociar.`;
+      }
+    }
+
+    function toggleChk(el) {
+      state.checklist = state.checklist || {};
+      state.checklist[el.dataset.chk] = el.checked;
+      saveState();
+    }
+
+    // =========================================================================
+    // UTILITÁRIOS: EXPORTAÇÃO, RESET E DADOS DE EXEMPLO
+    // =========================================================================
+    function exportSummary() {
+      const m = getBudgetMetrics();
+      const sim = runPayoffSimulation(state.debts, state.simulator.monthlyBudget, state.simulator.strategy);
+
+      let txt = `=====================================================\n`;
+      txt += `RELATÓRIO DE CONTROLE DE DÍVIDAS - QUITAFÁCIL\n`;
+      txt += `Data: ${new Date().toLocaleDateString('pt-BR')}\n`;
+      txt += `=====================================================\n\n`;
+      txt += `1. CAPACIDADE FINANCEIRA\n`;
+      txt += `- Renda Mensal Líquida: ${formatBRL(m.income)}\n`;
+      txt += `- Gastos Essenciais Fixos: ${formatBRL(m.essentials)}\n`;
+      txt += `- Saldo Livre após Essenciais: ${formatBRL(m.freeAfterEssentials)}\n`;
+      txt += `- Limite Seguro de Parcela (${m.pctLimit}%): ${formatBRL(m.safeLimit)}\n\n`;
+
+      txt += `2. DÍVIDAS CADASTRADAS (${m.activeDebts.length} ativas)\n`;
+      state.debts.forEach((d, i) => {
+        txt += `${i + 1}. ${d.name} | Saldo: ${formatBRL(d.balance)} | Juros: ${d.rate}% a.m. | Parcela: ${formatBRL(d.installment)} | Status: ${d.paid ? 'Quitada' : d.status}\n`;
+      });
+      txt += `Total Consolidado Ativo: ${formatBRL(m.totalDebt)}\n`;
+      txt += `Soma das Parcelas Atuais: ${formatBRL(m.currentInstallments)}\n\n`;
+
+      txt += `3. PLANO DE QUITAÇÃO SIMULADO\n`;
+      txt += `- Estratégia: ${state.simulator.strategy === 'avalanche' ? 'Método Avalanche (Maiores Juros)' : 'Método Bola de Neve (Menor Saldo)'}\n`;
+      txt += `- Parcela Mensal Definida: ${formatBRL(state.simulator.monthlyBudget)}\n`;
+      txt += `- Prazo Estimado: ${sim.months} meses\n`;
+      txt += `- Total Pago Estimado: ${formatBRL(sim.totalPaid)} (Juros: ${formatBRL(sim.totalInterest)})\n\n`;
+
+      if (state.doubts.length > 0) {
+        txt += `4. DÚVIDAS & PONTOS PARA NEGOCIAÇÃO\n`;
+        state.doubts.forEach((q, i) => {
+          txt += `- [${q.creditor}] ${q.question}${q.answer ? ' -> ' + q.answer : ''}\n`;
+        });
+      }
+
+      showSummary(txt);
+    }
+
+    function showSummary(txt) {
+      let box = document.getElementById('summary-modal');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'summary-modal';
+        box.className = 'fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4';
+        box.innerHTML = `<div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full p-5 border border-slate-200 space-y-3">
+          <h3 class="text-lg font-bold text-slate-900">Resumo do seu plano</h3>
+          <textarea id="summary-text" readonly rows="14" class="w-full p-3 rounded-xl border border-slate-300 text-xs font-mono"></textarea>
+          <div class="flex justify-end gap-2">
+            <button id="summary-copy" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800">Copiar resumo</button>
+            <button id="summary-close" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200">Fechar</button>
+          </div></div>`;
+        document.body.appendChild(box);
+        document.getElementById('summary-close').onclick = () => box.classList.add('hidden');
+        document.getElementById('summary-copy').onclick = async () => {
+          const ta = document.getElementById('summary-text');
+          try { await navigator.clipboard.writeText(ta.value); showToast('Resumo copiado!'); }
+          catch (e) { ta.select(); showToast('Selecione o texto e copie com Ctrl+C.', 'error'); }
+        };
+      }
+      document.getElementById('summary-text').value = txt;
+      box.classList.remove('hidden');
+    }
+
+    function askClearAllData() {
+      openConfirmModal(
+        'Zerar todos os dados?',
+        'Isso limpará sua renda, gastos essenciais, dívidas e dúvidas para você começar do zero.',
+        () => {
+          state = {
+            income: 0,
+            essentialsMode: 'simple',
+            essentialsSimple: 0,
+            essentialsDetailed: { housing: 0, food: 0, bills: 0, transport: 0 },
+            limitPct: 30,
+            debts: [],
+            doubts: [],
+            checklist: {},
+            simulator: { monthlyBudget: 300, strategy: 'avalanche' }
+          };
+          saveState();
+          renderAll();
+          showToast('Todos os campos foram zerados.');
+        }
+      );
+    }
+
+    function loadDemoData() {
+      state = {
+        income: 4500,
+        essentialsMode: 'simple',
+        essentialsSimple: 2300,
+        essentialsDetailed: { housing: 1200, food: 600, bills: 300, transport: 200 },
+        limitPct: 30,
+        debts: [
+          { id: 'd1', name: 'Cartão de Crédito Rotativo', balance: 3200, rate: 12.5, installment: 380, status: 'Em atraso', paid: false },
+          { id: 'd2', name: 'Empréstimo Pessoal Banco', balance: 6800, rate: 3.4, installment: 450, status: 'Em dia', paid: false },
+          { id: 'd3', name: 'Parcelamento Loja / Carnê', balance: 1150, rate: 2.1, installment: 230, status: 'Em dia', paid: false }
+        ],
+        doubts: [
+          { id: 'q1', creditor: 'Cartão de Crédito', question: 'Consigo trocar o rotativo do cartão por um parcelamento com juros menores ou desconto à vista?', answer: 'Ligar na central de renegociação e pedir proposta com CET abaixo de 3% a.m.', resolved: false }
+        ],
+        simulator: { monthlyBudget: 1350, strategy: 'avalanche' }
+      };
+      saveState();
+      renderAll();
+      showToast('Dados de exemplo carregados!');
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderAll() {
+      renderDashboard();
+      renderDoubts();
+      if (!document.getElementById('view-simulator').classList.contains('hidden')) {
+        updateSimulatorUI();
+      }
+      lucide.createIcons();
+    }
+
+    // Inicialização
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      renderAll();
+    });
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+    }
+  </script>
+</body>
+</html>
